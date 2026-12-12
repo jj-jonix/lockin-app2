@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "lockin",
+  "version": "2.0.1",
+  "description": "Enforces your lockin study sessions in the browser.",
+  "permissions": ["tabs", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*", "*://*.youtube.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["youtube.js"],
+      "css": ["youtube.css"],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": { "id": "lockin@local", "strict_min_version": "121.0" }
+  }
+}

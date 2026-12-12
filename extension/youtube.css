@@ -1,0 +1,17 @@
+/* Only active while a session runs (youtube.js toggles html.lockin-on). */
+html.lockin-on ytd-browse[page-subtype="home"] #contents,
+html.lockin-on #secondary #related,
+html.lockin-on ytd-watch-next-secondary-results-renderer,
+html.lockin-on ytd-reel-shelf-renderer,
+html.lockin-on ytd-rich-shelf-renderer[is-shorts],
+html.lockin-on grid-shelf-view-model,
+html.lockin-on ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html.lockin-on ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+html.lockin-on .ytp-endscreen-content,
+html.lockin-on .ytp-ce-element,
+html.lockin-on .ytp-autonav-endscreen-countdown-overlay,
+html.lockin-on ytd-comments#comments,
+html.lockin-on ytd-merch-shelf-renderer,
+html.lockin-on #chat-container {
+  display: none !important;
+}

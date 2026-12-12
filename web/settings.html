@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · lockin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='3' width='24' height='26' rx='2' fill='%23f7f6f1' stroke='%231d2433' stroke-width='2'/%3E%3Cpath d='M10 3v26' stroke='%23d4484e' stroke-width='2'/%3E%3Cpath d='M13 11h11M13 16h11M13 21h11' stroke='%23cfdcee' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Big+Shoulders+Display:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/lockin.css">
+<style>
+.intro { max-width: 64ch; color: var(--pencil); margin: 0 0 8px; }
+.block { margin-top: 72px; max-width: 860px; }
+.block > .hint { margin: 0 0 18px; }
+h3 { font-size: 17px; margin: 30px 0 4px; }
+h3 + .hint { margin: 0 0 12px; }
+
+.field { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 24px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--rule); }
+.field:last-of-type { border-bottom: 1px solid var(--rule); }
+.field > .label { white-space: normal; }
+.field .hint { grid-column: 2; font-size: 14px; margin: 0; }
+.field .err { grid-column: 2; }
+.inline-num { width: 4ch; }
+
+.list ul { list-style: none; margin: 0; padding: 0; columns: 3 200px; column-gap: 36px; }
+.list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; break-inside: avoid;
+           border-top: 1px solid var(--rule); padding: 7px 0; }
+.list li span { overflow-wrap: anywhere; }
+.list li .link { font-size: 14px; flex: none; }
+.list .empty { color: var(--pencil); border-top: 1px solid var(--rule); padding: 7px 0; }
+.list .add { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: baseline; margin-top: 12px; }
+.list .add .line-input { width: min(340px, 100%); }
+
+.choice { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.choice label, .check { display: inline-flex; gap: 8px; align-items: baseline; cursor: pointer; }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--ink); width: 16px; height: 16px; position: relative; top: 2px; margin: 0; }
+.profile { padding-top: 6px; }
+.profile .lists { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.profile.dimmed .lists { display: none; }
+
+.sched { border-top: 1px solid var(--rule); padding: 14px 0; font-size: 18px; line-height: 2; }
+.sched:last-of-type { border-bottom: 1px solid var(--rule); }
+.sched .daypick { display: inline-flex; gap: 2px; vertical-align: baseline; }
+.sched .daypick button { background: none; border: 0; padding: 0 5px; color: var(--faint); font-weight: 700; font-size: 16px; }
+.sched .daypick button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px var(--margin); }
+.sched input[type="time"] { width: 9.5ch; }
+.sched .subj-in { width: 12ch; }
+.sched .err { font-size: 15px; line-height: 1.5; }
+.sched .rm { font-size: 15px; margin-left: 10px; }
+
+pre { background: none; border-left: 3px solid var(--rule); padding: 4px 0 4px 14px; overflow-x: auto; font-size: 14px; line-height: 1.5; margin: 10px 0; }
+
+.savebar { position: sticky; bottom: 0; background: var(--page); border-top: 1.5px solid var(--text); margin-top: 72px;
+           padding: 16px 0; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; }
+.savebar .msg { color: var(--pencil); }
+.savebar .msg.ok { color: var(--over); }
+.savebar .msg.bad { color: var(--margin); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+[data-os="windows"] [data-only="linux"], [data-os="linux"] [data-only="windows"] { display: none !important; }
+fieldset:disabled .link, fieldset:disabled .add, fieldset:disabled .rm { display: none; }
+fieldset:disabled .daypick button { cursor: default; }
+
+@media (max-width: 720px) {
+  .field { grid-template-columns: minmax(0, 1fr); }
+  .field .hint, .field .err { grid-column: 1; }
+  .sched { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="margin" id="margin"></aside>
+  <main>
+    <header class="top">
+      <a class="brand" href="/">lock<span>in</span></a>
+      <nav class="nav">
+        <a href="/">Dashboard</a>
+        <button class="link" id="theme"></button>
+      </nav>
+    </header>
+
+    <h1>Settings</h1>
+    <p class="intro">Changes apply from your next session. They're saved in <code>settings.json</code> on top of <code>config.toml</code>, which lockin never edits, so your own notes in it stay put.</p>
+    <p class="banner hide" id="lock-note" role="status"></p>
+    <p class="banner hide" id="cfg-err" role="status"></p>
+    <p class="banner hide" id="load-err" role="alert"></p>
+
+    <fieldset id="form" disabled>
+      <section class="block">
+        <h2>Studying</h2>
+        <div class="field">
+          <label class="label" for="goal">Daily goal</label>
+          <span><input class="inline-num" id="goal" type="number" min="0" max="960" data-path="daily_goal_minutes"> minutes a day <span class="dim" id="goal-h"></span></span>
+          <p class="hint">Shown on the dashboard, and your streak counts the days you reach it. 0 turns it off.</p>
+          <div class="err" data-err="daily_goal_minutes"></div>
+        </div>
+        <div class="field">
+          <span class="label">Pomodoro</span>
+          <span><input class="inline-num" type="number" min="1" max="240" data-path="pomodoro.focus_minutes" aria-label="Focus minutes"> minute blocks with <input class="inline-num" type="number" min="1" max="120" data-path="pomodoro.break_minutes" aria-label="Break minutes"> minute breaks</span>
+          <p class="hint">What a new pomodoro starts with. You can still change it each time.</p>
+          <div class="err" data-err="pomodoro.focus_minutes"></div><div class="err" data-err="pomodoro.break_minutes"></div>
+        </div>
+        <div class="field">
+          <label class="label" for="defprof">Blocking profile</label>
+          <select class="line-input" id="defprof" data-path="default_profile"></select>
+          <p class="hint">Picked for you on the dashboard and for <code>lockin timer</code>.</p>
+          <div class="err" data-err="default_profile"></div>
+        </div>
+        <div class="field">
+          <label class="label" for="maxh">Longest session</label>
+          <span><input class="inline-num" id="maxh" type="number" min="1" max="24" data-path="max_session_hours"> hours, then it stops by itself</span>
+          <p class="hint">For when you forget to stop. Time asleep doesn't count.</p>
+          <div class="err" data-err="max_session_hours"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Websites</h2>
+        <p class="hint">Allowed in every session, subdomains included. Everything else is blocked. You can paste full links. YouTube is set per profile below.</p>
+        <div class="list" data-list="always.allow_sites" data-kind="site" data-ph="example.com"></div>
+      </section>
+
+      <section class="block">
+        <h2>Apps and windows</h2>
+        <h3>Apps closed during a session</h3>
+        <p class="hint" data-only="linux">Process names, like <code>steam</code> or <code>discord</code>. A <code>*</code> matches anything, so <code>whatsapp*</code> catches every WhatsApp app.</p>
+        <p class="hint" data-only="windows">Program names from Task Manager's Details tab, with or without <code>.exe</code>, like <code>steam</code> or <code>discord</code>. A <code>*</code> matches anything, so <code>whatsapp*</code> catches every WhatsApp app.</p>
+        <div class="list" data-list="always.blocked_apps" data-ph="steam"></div>
+        <h3>Windows closed during a session</h3>
+        <p class="hint" data-only="linux">Hyprland window classes. Run <code>hyprctl clients</code> with the app open to see its class. Use this for games and browsers that don't have the extension.</p>
+        <p class="hint" data-only="windows">A program name, or a folder that catches everything installed in it: <code>*/steamapps/common/*</code> closes every Steam game. Use this for games and browsers that don't have the extension. Explorer, the taskbar and terminals are never closed.</p>
+        <div class="list" data-list="always.blocked_windows" data-ph="steam_app_*"></div>
+      </section>
+
+      <section class="block">
+        <h2>YouTube</h2>
+        <p class="hint">Each profile has its own YouTube rules. Pick the profile when you start a session.</p>
+        <div id="profiles"></div>
+      </section>
+
+      <section class="block">
+        <h2>Scheduled sessions</h2>
+        <p class="hint">lockin starts these by itself and warns you 5 minutes before. If you're already studying, it skips them. If the laptop is off at that time, it starts within 15 minutes of turning on.</p>
+        <div id="schedule"></div>
+        <div class="err" data-err="schedule"></div>
+        <div class="row"><button class="link strong" id="add-sched" type="button">Add a scheduled session</button></div>
+      </section>
+
+      <section class="block">
+        <h2>Desktop</h2>
+        <div class="field" data-only="linux">
+          <span class="label">Waybar</span>
+          <label class="check"><input type="checkbox" data-path="desktop.waybar"> Show the timer in Waybar</label>
+          <div class="hint">
+            Add this module to your Waybar config once, and put <code>"custom/lockin"</code> in one of your module lists. Turning it off here hides it without editing Waybar.
+            <pre id="waybar-snippet"></pre>
+            <button class="link" type="button" id="copy-snippet">Copy</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Keyboard shortcuts</span>
+          <label class="check"><input type="checkbox" data-path="desktop.keybinds"> <span data-only="linux">Add these Hyprland shortcuts while lockin runs</span><span data-only="windows">Use these shortcuts anywhere in Windows while lockin runs</span></label>
+          <div class="hint">
+            <span data-only="linux">lockin adds them with <code>hyprctl</code>, so your <code>hyprland.conf</code> isn't changed. Pick keys you don't already use.</span>
+            <span data-only="windows">Use CTRL, ALT, SHIFT or SUPER (the Windows key) with a letter, a number or F1 to F24. If another app already has a combination, you'll get a notification.</span>
+            <div class="field"><label class="label" for="k1">Start a session like your last one, or show the one running</label><span><input class="line-input" id="k1" data-path="desktop.bind_quick" spellcheck="false"></span><div class="err" data-err="desktop.bind_quick"></div></div>
+            <div class="field"><label class="label" for="k2">Start the break when a block is done, or end it early</label><span><input class="line-input" id="k2" data-path="desktop.bind_break" spellcheck="false"></span><div class="err" data-err="desktop.bind_break"></div></div>
+            <div class="field"><label class="label" for="k3">Switch to the next subject</label><span><input class="line-input" id="k3" data-path="desktop.bind_subject" spellcheck="false"></span><div class="err" data-err="desktop.bind_subject"></div></div>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Weekly report</span>
+          <label class="check"><input type="checkbox" data-path="weekly_notification"> Send a summary notification on Sunday at 8 pm</label>
+          <p class="hint">The full report is always on the dashboard.</p>
+        </div>
+      </section>
+    </fieldset>
+
+    <section class="block">
+      <h2>Files and backups</h2>
+      <p class="hint" id="changed-list"></p>
+      <p class="hint">Your settings: <code id="f-settings"></code><br>Your config: <code id="f-config"></code></p>
+      <p class="hint">Before every save, the old <code>config.toml</code> and <code>settings.json</code> are copied to <code id="f-backups">backups</code>.</p>
+      <p class="hint" data-only="linux">The early-quit password can only be changed in a terminal, with <code>lockin passwd</code> and then <code>sudo lockin harden</code>.</p>
+      <p class="hint" data-only="windows">The early-quit password can only be changed in a terminal, with <code>lockin passwd</code>, and then <code>lockin harden</code> in a terminal opened with Run as administrator.</p>
+      <div class="row"><button class="link" id="reset" type="button">Undo all changes made on this page</button></div>
+      <div class="err" id="reset-err"></div>
+    </section>
+
+    <div class="savebar hide" id="savebar">
+      <button class="btn" id="save" type="button">Save changes</button>
+      <button class="link" id="discard" type="button">Discard</button>
+      <span class="msg" id="save-msg" role="status"></span>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Lockin": "1" }, body: JSON.stringify(body || {}) })
+  .catch(() => { throw new Error("Can't reach lockin. Is it running?"); })
+  .then(async r => {
+    const j = await r.json().catch(() => ({ error: "lockin sent back something unexpected." }));
+    if (!r.ok) { const e = new Error(j.error); e.code = r.status; e.fields = j.fields; throw e; }
+    return j;
+  });
+const clone = x => JSON.parse(JSON.stringify(x));
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAY_LETTER = { mon: "M", tue: "T", wed: "W", thu: "T", fri: "F", sat: "S", sun: "S" };
+const DAY_FULL = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const LABELS = { daily_goal_minutes: "daily goal", pomodoro: "pomodoro lengths", default_profile: "blocking profile", max_session_hours: "longest session",
+  always: "websites, apps and windows", profiles: "YouTube", schedule: "scheduled sessions", desktop: "desktop", weekly_notification: "weekly report" };
+
+let data = null, V = null, orig = "";
+const IS_WIN = /Windows/.test(navigator.userAgent);
+document.documentElement.dataset.os = IS_WIN ? "windows" : "linux";
+
+/* ---------- theme + date (same as the dashboard) */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "paper" ? "Blackboard" : "Notebook";
+  try { localStorage.setItem("lockin-theme", t); } catch {}
+}
+let savedTheme = null; try { savedTheme = localStorage.getItem("lockin-theme"); } catch {}
+setTheme(savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "board" : "paper"));
+$("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "paper" ? "board" : "paper");
+const today = new Date();
+$("margin").innerHTML = `<b>${today.getDate()}</b>${today.toLocaleDateString("en-GB", { month: "short" })}<br>${today.toLocaleDateString("en-GB", { weekday: "short" })}`;
+
+/* ---------- values: read and write by "a.b.c" paths */
+const getPath = (o, p) => p.split(".").reduce((x, k) => x?.[k], o);
+function setPath(o, p, v) { const ks = p.split("."), last = ks.pop(); ks.reduce((x, k) => x[k], o)[last] = v; changed(); }
+const dirty = () => V && JSON.stringify(V) !== orig;
+function changed() {
+  $("savebar").classList.toggle("hide", !dirty() || data.locked);
+  $("save-msg").className = "msg"; $("save-msg").textContent = dirty() ? "You have unsaved changes." : "";
+  const g = +V.daily_goal_minutes;
+  $("goal-h").textContent = g >= 60 ? `(${Math.floor(g / 60)} h${g % 60 ? " " + (g % 60) + " min" : ""})` : "";
+}
+
+/* ---------- list editor */
+function listHTML(path, ph) {
+  const items = getPath(V, path) || [];
+  return `<ul>${items.length ? items.map((x, i) => `<li><span>${esc(x)}</span><button class="link" type="button" data-rm="${i}">Remove</button></li>`).join("")
+    : `<li class="empty">Nothing here yet.</li>`}</ul>
+    <div class="add"><input class="line-input" placeholder="${esc(ph)}" aria-label="Add to this list" spellcheck="false"><button class="link strong" type="button" data-add>Add</button></div>
+    <div class="err" data-err="${path}"></div>`;
+}
+function bindList(el) {
+  const path = el.dataset.list, ph = el.dataset.ph || "";
+  el.innerHTML = listHTML(path, ph);
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+    const items = getPath(V, path).slice(); items.splice(+b.dataset.rm, 1); setPath(V, path, items); bindList(el);
+  });
+  const inp = el.querySelector(".add input");
+  const add = () => {
+    const parts = inp.value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean);  // paste several at once
+    if (!parts.length) return;
+    const items = getPath(V, path).slice();
+    parts.forEach(x => { if (!items.includes(x)) items.push(x); });
+    setPath(V, path, items); bindList(el);
+    el.querySelector(".add input").focus();
+  };
+  el.querySelector("[data-add]").onclick = add;
+  inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+}
+
+/* ---------- YouTube per profile */
+function renderProfiles() {
+  const names = Object.keys(V.profiles);
+  $("profiles").innerHTML = names.map(n => {
+    const p = V.profiles[n], base = `profiles.${n}`;
+    return `<div class="profile ${p.youtube === "whitelist" ? "" : "dimmed"}" data-profile="${esc(n)}">
+      <h3>${esc(n)}</h3>${p.description ? `<p class="hint">${esc(p.description)}</p>` : ""}
+      <div class="choice" role="radiogroup" aria-label="YouTube in ${esc(n)}">
+        ${[["clean", "Any video, without the feed, Shorts or recommendations"], ["whitelist", "Only my channels, playlists and videos"], ["off", "No YouTube"]]
+          .map(([v, t]) => `<label><input type="radio" name="yt-${esc(n)}" value="${v}" ${p.youtube === v ? "checked" : ""}> ${t}</label>`).join("")}
+      </div>
+      <div class="err" data-err="${base}.youtube"></div>
+      <p><label class="check"><input type="checkbox" data-path="${base}.youtube_search" ${p.youtube_search ? "checked" : ""}> Allow YouTube search</label></p>
+      ${p.youtube === "whitelist" ? "" : `<p class="hint">${[p.youtube_channels.length, p.youtube_playlists.length, p.youtube_videos.length].some(Boolean) ? "Your saved channels, playlists and videos are kept and" : "Channel, playlist and video lists"} appear when you pick only your list.</p>`}
+      <div class="lists">
+        <h3>Channels</h3><p class="hint">The @handle from the channel's link, or paste the link.</p>
+        <div class="list" data-list="${base}.youtube_channels" data-ph="@mitocw"></div>
+        <h3>Playlists</h3><p class="hint">Paste the playlist link, or just the <code>list=</code> part.</p>
+        <div class="list" data-list="${base}.youtube_playlists" data-ph="youtube.com/playlist?list=..."></div>
+        <h3>Single videos</h3><p class="hint">Paste the video link, or just the <code>v=</code> part.</p>
+        <div class="list" data-list="${base}.youtube_videos" data-ph="youtube.com/watch?v=..."></div>
+      </div></div>`;
+  }).join("");
+  $("profiles").querySelectorAll("[data-profile]").forEach(box => {
+    const n = box.dataset.profile;
+    box.querySelectorAll('input[type="radio"]').forEach(r => r.onchange = () => { setPath(V, `profiles.${n}.youtube`, r.value); renderProfiles(); });
+    box.querySelectorAll(".list").forEach(bindList);
+  });
+  bindSimple($("profiles"));
+}
+
+/* ---------- schedule */
+function blankEntry() {
+  return { days: ["mon", "tue", "wed", "thu", "fri"], time: "09:00", mode: "pomodoro", minutes: V.pomodoro.focus_minutes,
+           break: V.pomodoro.break_minutes, subject: data.subjects[0] || "", profile: "" };
+}
+function renderSchedule() {
+  const profs = Object.keys(V.profiles);
+  $("schedule").innerHTML = (V.schedule.length ? "" : `<p class="hint">Nothing scheduled.</p>`) + V.schedule.map((e, i) => {
+    const days = `<span class="daypick" role="group" aria-label="Days">${DAYS.map(d =>
+      `<button type="button" data-day="${d}" aria-pressed="${e.days.includes(d)}" title="${DAY_FULL[d]}" aria-label="${DAY_FULL[d]}">${DAY_LETTER[d]}</button>`).join("")}</span>`;
+    const len = e.mode === "pomodoro"
+      ? `<input class="inline-num" type="number" min="1" max="240" value="${e.minutes}" data-k="minutes" aria-label="Block minutes"> minute blocks with <input class="inline-num" type="number" min="1" max="120" value="${e.break || 10}" data-k="break" aria-label="Break minutes"> minute breaks`
+      : e.mode === "timer" ? `<input class="inline-num" type="number" min="1" max="720" value="${e.minutes}" data-k="minutes" aria-label="Minutes"> minutes`
+      : `at least <input class="inline-num" type="number" min="0" max="720" value="${e.minutes}" data-k="minutes" aria-label="Minimum minutes"> minutes`;
+    return `<div class="sched" data-i="${i}">Every ${days} at <input class="line-input" type="time" value="${esc(e.time)}" data-k="time" aria-label="Time">,
+      start a <select class="line-input" data-k="mode" aria-label="Type">${[["pomodoro", "pomodoro"], ["timer", "timer"], ["countup", "count-up"]].map(([v, t]) => `<option value="${v}" ${e.mode === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+      of ${len} on <input class="line-input subj-in" list="subject-list" value="${esc(e.subject)}" data-k="subject" maxlength="40" placeholder="subject" aria-label="Subject">,
+      blocking with <select class="line-input" data-k="profile" aria-label="Profile"><option value="">the default profile</option>${profs.map(p => `<option value="${esc(p)}" ${e.profile === p ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>.
+      <button class="link rm" type="button" data-rm-sched>Remove</button>
+      <div class="err" data-err="schedule.${i}"></div></div>`;
+  }).join("") + `<datalist id="subject-list">${data.subjects.map(s => `<option value="${esc(s)}">`).join("")}</datalist>`;
+  $("schedule").querySelectorAll(".sched").forEach(row => {
+    const e = V.schedule[+row.dataset.i];
+    row.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
+      const d = b.dataset.day;
+      e.days = e.days.includes(d) ? e.days.filter(x => x !== d) : DAYS.filter(x => x === d || e.days.includes(x));
+      b.setAttribute("aria-pressed", e.days.includes(d)); changed();
+    });
+    row.querySelectorAll("[data-k]").forEach(inp => {
+      inp.onchange = inp.oninput = () => {
+        const k = inp.dataset.k;
+        e[k] = inp.type === "number" ? (inp.value === "" ? "" : +inp.value) : inp.value;
+        if (k === "mode") {
+          if (e.mode === "pomodoro") { e.minutes = V.pomodoro.focus_minutes; e.break = V.pomodoro.break_minutes; }
+          else { e.minutes = e.mode === "timer" ? 90 : 0; e.break = 0; }
+          renderSchedule();
+        }
+        changed();
+      };
+    });
+    row.querySelector("[data-rm-sched]").onclick = () => { V.schedule.splice(+row.dataset.i, 1); renderSchedule(); changed(); };
+  });
+}
+$("add-sched").onclick = () => { V.schedule.push(blankEntry()); renderSchedule(); changed(); };
+
+/* ---------- simple fields bound by data-path */
+function bindSimple(root) {
+  root.querySelectorAll("[data-path]").forEach(inp => {
+    const p = inp.dataset.path, v = getPath(V, p);
+    if (inp.type === "checkbox") inp.checked = !!v; else inp.value = v ?? "";
+    inp.onchange = inp.oninput = () => setPath(V, p, inp.type === "checkbox" ? inp.checked : inp.type === "number" ? (inp.value === "" ? "" : +inp.value) : inp.value);
+  });
+}
+
+function render() {
+  document.documentElement.dataset.os = data.platform || (IS_WIN ? "windows" : "linux");
+  V = clone(data.values); orig = JSON.stringify(V);
+  $("defprof").innerHTML = Object.keys(V.profiles).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  document.querySelectorAll("section .list[data-list]").forEach(el => { if (!el.closest("#profiles")) bindList(el); });
+  renderProfiles();
+  renderSchedule();
+  bindSimple($("form"));
+  const cmd = data.command;
+  $("waybar-snippet").textContent = `"custom/lockin": {
+  "exec": "${cmd} waybar --follow",
+  "return-type": "json",
+  "on-click": "xdg-open http://127.0.0.1:7777",
+  "on-click-right": "${cmd} quick"
+}`;
+  $("f-settings").textContent = data.files.settings; $("f-config").textContent = data.files.config; $("f-backups").textContent = data.files.backups;
+  const tops = [...new Set(data.changed.map(c => c.split(".")[0]))].map(k => LABELS[k] || k);
+  $("changed-list").textContent = tops.length ? `Changed on this page: ${tops.join(", ")}. Editing those in config.toml has no effect until you undo them here.` : "Nothing has been changed on this page. Everything comes from config.toml.";
+  $("reset").disabled = !data.changed.length;
+  applyLock();
+  changed();
+}
+function applyLock() {
+  $("form").disabled = data.locked;
+  $("lock-note").classList.toggle("hide", !data.locked);
+  $("lock-note").textContent = data.locked ? `Read-only right now. ${data.locked_reason}` : "";
+  $("reset").classList.toggle("hide", data.locked);
+  $("cfg-err").classList.toggle("hide", !data.config_error);
+  $("cfg-err").innerHTML = data.config_error ? `The config files have a problem, so some values below are defaults.<br><code>${esc(data.config_error)}</code>` : "";
+}
+function showErrors(fields) {
+  document.querySelectorAll("[data-err]").forEach(el => { el.textContent = ""; });
+  let first = null;
+  for (const [k, msg] of Object.entries(fields || {})) {
+    const el = document.querySelector(`[data-err="${CSS.escape(k)}"]`) || $("save-msg");
+    el.textContent = msg; first = first || el;
+  }
+  if (first && first !== $("save-msg")) first.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+$("save").onclick = () => {
+  $("save").disabled = true;
+  post("/api/settings", { values: V }).then(d => {
+    data = d; showErrors({}); render();
+    $("save-msg").className = "msg ok"; $("save-msg").textContent = "Saved. It applies from your next session.";
+    $("savebar").classList.remove("hide"); setTimeout(() => { if (!dirty()) $("savebar").classList.add("hide"); }, 2500);
+  }, e => {
+    if (e.code === 409) { data.locked = true; applyLock(); }
+    $("save-msg").className = "msg bad"; $("save-msg").textContent = e.message;
+    showErrors(e.fields);
+  }).finally(() => { $("save").disabled = false; });
+};
+$("discard").onclick = () => { showErrors({}); render(); };
+$("reset").onclick = () => {
+  if (!confirm("Undo every change made on this page and go back to config.toml? A backup is kept.")) return;
+  post("/api/settings/reset").then(d => { data = d; showErrors({}); render(); $("reset-err").textContent = ""; }, e => $("reset-err").textContent = e.message);
+};
+$("copy-snippet").onclick = () => navigator.clipboard?.writeText($("waybar-snippet").textContent).then(() => { $("copy-snippet").textContent = "Copied"; setTimeout(() => $("copy-snippet").textContent = "Copy", 1500); });
+addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+function load(initial) {
+  return fetch("/api/settings").then(r => r.json()).then(d => {
+    if (d.error) throw new Error(d.error);
+    $("load-err").classList.add("hide");
+    const lockChanged = data && d.locked !== data.locked;
+    if (initial || (lockChanged && !dirty())) { data = d; render(); }
+    else if (lockChanged) { data.locked = d.locked; data.locked_reason = d.locked_reason; applyLock(); changed(); }
+  }).catch(() => {
+    $("load-err").classList.remove("hide");
+    $("load-err").innerHTML = `Can't reach lockin. Try <code>${IS_WIN ? "schtasks /run /tn lockin" : "systemctl --user restart lockin"}</code>.`;
+  });
+}
+load(true); setInterval(() => load(false), 5000);
+</script>
+</body>
+</html>

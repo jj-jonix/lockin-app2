@@ -1,0 +1,105 @@
+# lockin config  (~/.config/lockin/config.toml)
+# Changes apply to the NEXT session - a running session is frozen, so editing
+# this file mid-session won't get you out.
+
+port = 7777
+check_interval = 2            # seconds between app/window checks
+default_profile = "general"
+max_session_hours = 12        # auto-stop if you forget a session running (time asleep doesn't count)
+daily_goal_minutes = 0        # e.g. 240 for 4 h a day; your streak counts days you reach it. 0 = off
+weekly_notification = true    # summary notification on Sunday at 8 pm
+
+# Most of this file can also be changed on the Settings page (http://127.0.0.1:7777/settings).
+# Those changes go in settings.json next to this file and win over what's written here.
+
+[pomodoro]                    # defaults; you can change them per session
+focus_minutes = 50
+break_minutes = 10
+
+# ------------------------------------------------------------------
+# Rules that apply to every profile.
+[always]
+
+# Sites you can open in any session (subdomains included).
+# YouTube is handled separately per profile, don't list it here.
+# google.com is needed for YouTube sign-in and normal search.
+allow_sites = [
+  "google.com", "wikipedia.org", "claude.ai", "chatgpt.com",
+  "github.com", "stackoverflow.com", "wolframalpha.com", "desmos.com",
+  "drive.google.com", "docs.google.com", "meet.google.com", "notion.so",
+  # add your college LMS / portal here, e.g. "manipal.edu"
+]
+
+# Processes killed on sight (matched against process name, wildcards ok).
+blocked_apps = [
+  "steam", "steamwebhelper", "heroic", "lutris", "sober",
+  "discord", "vesktop", "prismlauncher", "minecraft-launcher",
+  "whatsapp*", "wasistlos", "zapzap", "whatsie", "karere",
+  # "vinegar",   # Roblox Studio - uncomment if game dev counts as slacking
+]
+
+# Hyprland window classes closed on sight (`hyprctl clients` shows classes).
+blocked_windows = [
+  "steam_app_*",   # any Steam/Proton game
+  "steam", "discord", "vesktop", "org.vinegarhq.sober",
+  "*whatsapp*", "*wasistlos*", "com.rtosta.zapzap", "whatsie",
+]
+
+# Browsers that have the lockin extension installed. If one of these is open
+# and the extension stops checking in (disabled/removed), its windows close.
+# Browsers you DON'T install the extension in should go in blocked_windows.
+browser_classes = [
+  "firefox", "zen*", "librewolf", "brave-browser", "chromium",
+  "google-chrome", "vivaldi-stable", "thorium-browser",
+]
+
+# ------------------------------------------------------------------
+# Profiles. Start one with:  lockin start 90 -p strict
+#
+# youtube = "clean"     any video, but no homepage feed, Shorts,
+#                       recommendations, end screens or comments
+# youtube = "whitelist" only videos from the channels/playlists/videos below
+# youtube = "off"       no YouTube at all
+
+[profiles.general]
+description = "Any lecture video, zero YouTube distractions"
+youtube = "clean"
+youtube_search = true
+
+[profiles.strict]
+description = "Only whitelisted channels/playlists"
+youtube = "whitelist"
+youtube_search = false
+youtube_channels = ["@nptelhrd", "@mitocw", "@3blue1brown"]   # use the @handle from the channel URL
+youtube_playlists = []    # the list=... part of a playlist URL
+youtube_videos = []       # the v=... part of a video URL
+allow_sites = []          # extra sites just for this profile
+
+[profiles.deep]
+description = "No YouTube. Notes + docs only, other apps closed"
+youtube = "off"
+# If set, ANY window whose class isn't listed gets closed (browsers are always
+# allowed since the extension guards them). Find classes with `hyprctl clients`.
+allowed_windows = ["kitty", "foot", "obsidian", "org.pwmt.zathura", "code", "code-oss"]
+
+# ------------------------------------------------------------------
+# Waybar timer and Hyprland shortcuts (see the Settings page for the Waybar snippet).
+[desktop]
+waybar = true                 # `lockin waybar` shows the timer; false hides the module
+keybinds = false              # lockin adds these with hyprctl while it runs; hyprland.conf isn't touched
+bind_quick = "SUPER ALT, L"   # start a session like your last one, or show the one running
+bind_break = "SUPER ALT, B"   # start the break when a block is done, or end it early
+bind_subject = "SUPER ALT, S" # next subject
+
+# ------------------------------------------------------------------
+# Scheduled sessions start by themselves (with a warning 5 min before).
+# mode: timer | countup | pomodoro. minutes = timer length, count-up minimum or pomodoro block.
+#
+# [[schedule]]
+# days = ["mon", "tue", "wed", "thu", "fri"]
+# time = "09:00"
+# mode = "pomodoro"
+# minutes = 50
+# break = 10
+# subject = "Physics"
+# profile = "strict"          # leave out for default_profile

@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Not right now</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  /* Offline fallbacks, scaled to roughly match Big Shoulders Display's digits. */
+  @font-face { font-family: "Clock narrow"; font-weight: 100 900; size-adjust: 110%;
+  ascent-override: 89%; descent-override: 19%; line-gap-override: 0%;
+    src: local("Nimbus Sans Narrow Bold"), local("NimbusSansNarrow-Bold"), local("Liberation Sans Narrow Bold"),
+         local("LiberationSansNarrow-Bold"), local("Arial Narrow Bold"), local("ArialNarrow-Bold"),
+         local("Roboto Condensed Bold"), local("RobotoCondensed-Bold"),
+       local("Bahnschrift Bold Condensed"), local("Bahnschrift Condensed"); }
+  @font-face { font-family: "Clock condensed"; font-weight: 100 900; size-adjust: 92%;
+  ascent-override: 106.5%; descent-override: 22.8%; line-gap-override: 0%;
+    src: local("DejaVu Sans Condensed Bold"), local("DejaVuSansCondensed-Bold"); }
+</style>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f7f8fb; color: #1d2433;
+         font: 17px/1.55 "Atkinson Hyperlegible", system-ui, sans-serif;
+         background-image: linear-gradient(90deg, transparent 71px, #d4484e 71px, #d4484e 73px, transparent 73px); }
+  @media (prefers-color-scheme: dark) { body { background-color: #1f2b26; color: #e6e9e2; } p { color: #a9b3ac !important; } }
+  .card { max-width: 520px; padding: 40px 40px 40px 110px; }
+  @media (max-width: 480px) { .card { padding: 32px 20px 32px 90px; } .time { font-size: 72px; } }
+  .time { font: 800 96px/0.9 "Big Shoulders Display", "Clock narrow", "Clock condensed", "Arial Narrow", sans-serif; white-space: nowrap; color: #1f3a8a; font-variant-numeric: tabular-nums; }
+  @media (prefers-color-scheme: dark) { .time { color: #a9c1ff; } }
+  h1 { font-size: 26px; margin: 22px 0 4px; }
+  p { color: #62666e; margin: 4px 0; }
+  .url { font-size: 13px; word-break: break-all; opacity: .7; }
+  .row { margin-top: 26px; display: flex; gap: 18px; align-items: center; }
+  button { font: inherit; font-weight: 700; padding: 10px 20px; border-radius: 3px; border: 2px solid currentColor; background: none; color: inherit; cursor: pointer; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="time" id="time">--:--</div>
+    <h1>Not right now.</h1>
+    <p id="reason"></p>
+    <p id="sub"></p>
+    <p class="url" id="url"></p>
+    <div class="row">
+      <button id="close">Close tab</button>
+      <a href="http://127.0.0.1:7777/" target="_blank">Open dashboard</a>
+    </div>
+  </div>
+  <script src="blocked.js"></script>
+</body>
+</html>

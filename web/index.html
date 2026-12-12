@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lockin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='3' width='24' height='26' rx='2' fill='%23f7f6f1' stroke='%231d2433' stroke-width='2'/%3E%3Cpath d='M10 3v26' stroke='%23d4484e' stroke-width='2'/%3E%3Cpath d='M13 11h11M13 16h11M13 21h11' stroke='%23cfdcee' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Loaded without blocking the page: offline (or on slow wifi) the clock shows right away
+     in the local fallbacks from lockin.css instead of waiting for Google Fonts to time out. -->
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Big+Shoulders+Display:wght@500;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/lockin.css">
+<style>
+/* ---------- the desk: clock and controls */
+.hero { margin-top: 36px; }
+.modes { display: flex; gap: 28px; }
+.modes button { background: none; border: 0; padding: 2px 0; color: var(--pencil); font-weight: 700; font-size: 17px; }
+.modes button:hover { color: var(--text); }
+.modes button[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px var(--margin); }
+
+.clock {
+  font: 800 clamp(96px, 20vw, 260px)/0.86 var(--display);
+  color: var(--ink); margin: 16px 0 12px -4px; white-space: nowrap; display: inline-block; max-width: 100%;
+  transition: color .4s;
+  /* The digit boxes are taller than the clock's line, so they reach over the buttons and
+     fields just above and below it. The clock is only for looking at: let clicks through. */
+  pointer-events: none; position: relative; z-index: 0;
+}
+.modes, .subjects, .sentence, .row, #actions { position: relative; z-index: 1; }
+.clock .d { display: inline-block; width: 1ch; text-align: center; }
+.clock .c { display: inline-block; width: .42ch; text-align: center; position: relative; top: -.06em; }
+.clock .p { display: inline-block; width: 1.05ch; text-align: left; }
+.clock.idle { color: var(--faint); }
+.clock.over { color: var(--over); }
+.clock.break { color: var(--text); padding: 0 8px; margin-left: -12px;
+  background: linear-gradient(176deg, transparent 22%, var(--hl) 22%, var(--hl) 84%, transparent 84%); }
+
+.subjects { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; margin: 4px 0 16px; }
+.subj { background: none; border: 0; padding: 2px 0; font-weight: 700; color: var(--pencil);
+        display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.subj i { width: 10px; height: 10px; background: var(--sc); border-radius: 2px; flex: none; }
+.subj span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subj:hover { color: var(--text); }
+.subj[aria-pressed="true"] { color: var(--text); box-shadow: inset 0 -2px var(--sc); }
+.add-subject { display: inline-flex; gap: 10px; align-items: baseline; }
+.add-subject .line-input { width: 12ch; }
+
+.sentence { font-size: 24px; line-height: 1.8; margin: 2px 0 6px; max-width: 44ch; }
+.sentence .inline-num { font-size: inherit; width: 2.8ch; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; margin: 16px 0; }
+.group { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; max-width: 100%; min-width: 0; }
+.group select { min-width: 0; flex: 1 1 auto; width: 100%; }
+.dots > * + *::before { content: "\00b7"; color: var(--faint); margin-right: 14px; display: inline-block; text-decoration: none; }
+
+.ruler { height: 18px; max-width: 760px; position: relative; margin: 0 0 18px; border-top: 1.5px solid var(--faint); }
+.ruler .ticks { position: absolute; inset: 0; background-repeat: repeat-x; }
+.ruler .fill { position: absolute; left: 0; top: -2.5px; height: 4px; background: var(--ink); transition: width 1s linear; }
+.ruler .lbl { position: absolute; right: 0; top: 4px; font-size: 13px; color: var(--pencil); }
+.status { font-size: 21px; max-width: 46ch; margin: 0 0 4px; }
+.status em { font-style: normal; color: var(--margin); font-weight: 700; }
+.quit { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: baseline; margin-top: 10px; }
+.quit .line-input { width: min(300px, 100%); }
+
+/* ---------- notebook pages */
+.goal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 4px 0 8px; }
+.goal .big { font: 700 44px/1 var(--display); letter-spacing: .3px; }
+.goal .of { color: var(--pencil); }
+.meter { max-width: 560px; height: 4px; background: var(--rule); margin: 6px 0 12px; }
+.meter i { display: block; height: 100%; background: var(--ink); max-width: 100%; transition: width .6s; }
+.meter.done i { background: var(--over); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px 64px; align-items: start; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { font-weight: 400; color: var(--pencil); font-size: 14px; text-align: right; padding: 0 0 6px 14px; white-space: nowrap; }
+th:first-child { text-align: left; padding-left: 0; }
+td { border-top: 1px solid var(--rule); height: 42px; text-align: right; padding: 0 0 0 14px; white-space: nowrap; }
+td:first-child { text-align: left; padding-left: 0; white-space: normal; overflow-wrap: anywhere; }
+tr:last-child td { border-bottom: 1px solid var(--rule); }
+td.name { font-weight: 700; line-height: 1.3; }
+td.name i { display: inline-block; width: 10px; height: 10px; background: var(--sc); border-radius: 2px; margin-right: 10px; }
+td .link { font-size: 14px; margin-left: 12px; font-weight: 400; }
+td.strong { font-weight: 700; }
+.dim { color: var(--pencil); }
+.up { color: var(--over); } .down { color: var(--margin); }
+
+.heat { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 4px; margin: 6px 0 10px; }
+.heat i { display: block; border-radius: 2px; background: var(--heat0); }
+.heat i[data-l="1"] { background: var(--heat1); } .heat i[data-l="2"] { background: var(--heat2); }
+.heat i[data-l="3"] { background: var(--heat3); } .heat i[data-l="4"] { background: var(--heat4); }
+.heat i.future { background: none; }
+
+.sechead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; }
+.weeknav { display: flex; gap: 18px; font-size: 15px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; height: 200px; align-items: end; position: relative;
+        border-bottom: 1.5px solid var(--pencil); }
+.week .col { display: flex; flex-direction: column-reverse; height: 100%; }
+.week .seg { width: 100%; background: var(--sc); }
+.week .seg:nth-last-child(2) { border-radius: 2px 2px 0 0; }
+.week .tot { font-size: 13px; color: var(--pencil); text-align: center; margin-bottom: 4px; }
+.week .goal-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--margin); pointer-events: none; }
+.week .goal-line span { position: absolute; right: 0; top: -20px; font-size: 13px; color: var(--margin); background: var(--page); padding-left: 6px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; font-size: 14px; color: var(--pencil); text-align: center; margin-top: 6px; }
+.days .now { color: var(--text); font-weight: 700; }
+
+.log td { height: 44px; text-align: left; padding-right: 18px; }
+.log td.strong, .log td:last-child { text-align: right; padding-right: 0; }
+.log td:first-child { white-space: nowrap; }
+.log td:nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+.minor { font-size: 16px; margin-bottom: 8px; }
+.foot { margin-top: 96px; color: var(--pencil); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+
+dialog { background: var(--page); color: var(--text); border: 1.5px solid var(--text); border-radius: 3px; padding: 26px 30px; max-width: 460px; }
+dialog::backdrop { background: rgba(10, 14, 20, .35); }
+dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 22px; margin: 14px 0 20px; }
+dialog dt { text-align: right; } dialog dd { margin: 0; color: var(--pencil); }
+
+@media (max-width: 960px) { .two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .sentence { font-size: 20px; }
+  .status { font-size: 19px; }
+  .week { height: 160px; gap: 6px; } .days { gap: 6px; }
+  th, td { padding-left: 8px; }
+  .log .opt { display: none; }
+  .log td { padding-right: 10px; font-size: 15px; }
+  .goal .big { font-size: 38px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="margin" id="margin"></aside>
+  <main>
+    <header class="top">
+      <a class="brand" href="/">lock<span>in</span></a>
+      <nav class="nav">
+        <a href="/settings">Settings</a>
+        <button class="link" id="theme"></button>
+      </nav>
+    </header>
+    <p class="banner hide" id="banner" role="status"></p>
+    <p class="banner hide" id="notice" role="status"></p>
+
+    <!-- ===== not studying: set up a session ===== -->
+    <section class="hero" id="setup">
+      <div class="modes" role="group" aria-label="Session type">
+        <button data-mode="timer">Timer</button>
+        <button data-mode="countup">Count up</button>
+        <button data-mode="pomodoro">Pomodoro</button>
+      </div>
+      <div class="clock idle" id="preview" aria-hidden="true"></div>
+
+      <p class="sentence" data-for="timer">Study for <input class="inline-num" id="t-min" type="number" min="1" max="720" value="50" aria-label="Minutes"> minutes.</p>
+      <p class="sentence" data-for="countup">Count up, locked, for at least <input class="inline-num" id="c-min" type="number" min="0" max="720" value="0" aria-label="Minimum minutes"> minutes.</p>
+      <p class="sentence" data-for="pomodoro">Study in <input class="inline-num" id="p-focus" type="number" min="1" max="240" value="50" aria-label="Focus minutes"> minute blocks with <input class="inline-num" id="p-break" type="number" min="1" max="120" value="10" aria-label="Break minutes"> minute breaks.</p>
+
+      <div class="subjects" id="pick"></div>
+
+      <div class="row">
+        <button class="btn" id="start">Start</button>
+        <span class="group"><label class="label" for="profile">Blocking</label><select class="line-input" id="profile"></select></span>
+      </div>
+      <p class="hint" data-for="timer">At zero it keeps counting up and everything stays locked until you stop.</p>
+      <p class="hint" data-for="countup">Leave it at 0 to stop whenever you like. You can raise the minimum while it runs.</p>
+      <p class="hint" data-for="pomodoro">When a block ends you get a notification and the clock keeps counting. You start each break yourself, and the next block starts by itself when the break is over.</p>
+      <p class="hint hide" id="next-sched"></p>
+      <div class="err" id="err-start" role="alert"></div>
+    </section>
+
+    <!-- ===== studying ===== -->
+    <section class="hero hide" id="live">
+      <div class="subjects" id="switch"></div>
+      <div class="clock" id="clock"></div>
+      <div class="ruler" id="ruler"><div class="ticks"></div><div class="fill"></div><span class="lbl"></span></div>
+      <p class="status" id="status"></p>
+      <div id="actions"></div>
+      <div class="err" id="err-live" role="alert"></div>
+    </section>
+
+    <!-- ===== today ===== -->
+    <section class="section" id="today-sec">
+      <h2>Today</h2>
+      <div class="goal"><span class="big num" id="today-big">0 min</span><span class="of" id="goal-of"></span></div>
+      <div class="meter hide" id="meter"><i></i></div>
+      <p class="sub" id="today-sub"></p>
+      <div class="two">
+        <div>
+          <table>
+            <thead><tr><th>Subject</th><th>Today</th><th>This week</th><th>All time</th></tr></thead>
+            <tbody id="ledger"></tbody>
+          </table>
+          <div class="row"><button class="link" id="edit-subjects">Edit subjects</button></div>
+          <div class="err" id="err-sub" role="alert"></div>
+        </div>
+        <div>
+          <h2 class="minor">Last 16 weeks</h2>
+          <div class="heat" id="heat"></div>
+          <p class="hint" id="heat-note">One square per day, Monday at the top. Darker means more time.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== week report ===== -->
+    <section class="section" id="week-sec">
+      <div class="sechead">
+        <h2 id="week-title">This week</h2>
+        <span class="weeknav"><button class="link" id="prev-week">Earlier week</button><button class="link" id="next-week">Later week</button></span>
+      </div>
+      <p class="sub" id="week-sum"></p>
+      <div class="two">
+        <div>
+          <div class="week" id="week"></div>
+          <div class="days" id="days"></div>
+        </div>
+        <table>
+          <thead><tr><th>Subject</th><th id="wk-col">This week</th><th>Week before</th></tr></thead>
+          <tbody id="week-subjects"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section log">
+      <h2>Recent sessions</h2>
+      <table><tbody id="log"></tbody></table>
+    </section>
+
+    <footer class="foot">
+      <span>Download as CSV: <a href="/api/export/sessions.csv">sessions</a>, <a href="/api/export/subjects.csv">time per subject</a>, <a href="/api/export/days.csv">daily totals</a>.</span>
+      <button class="link" id="show-keys">Keyboard shortcuts</button>
+    </footer>
+  </main>
+</div>
+
+<dialog id="keys" aria-labelledby="keys-title">
+  <h2 id="keys-title">Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd>Space</kbd></dt><dd>Start a session</dd>
+    <dt><kbd>T</kbd> <kbd>C</kbd> <kbd>P</kbd></dt><dd>Timer, count up or pomodoro</dd>
+    <dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Pick or switch subject</dd>
+    <dt><kbd>S</kbd></dt><dd>Stop and save, once the minimum is done</dd>
+    <dt><kbd>B</kbd></dt><dd>Start the break, or end it early</dd>
+    <dt><kbd>E</kbd></dt><dd>Add 5 minutes</dd>
+    <dt><kbd>D</kbd></dt><dd>Notebook or blackboard</dd>
+    <dt><kbd>,</kbd></dt><dd>Settings</dd>
+    <dt><kbd>?</kbd></dt><dd>This list</dd>
+  </dl>
+  <button class="link strong" id="close-keys">Close</button>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Lockin": "1" }, body: JSON.stringify(body || {}) })
+  .catch(() => { throw new Error("Can't reach lockin. Is it running?"); })
+  .then(async r => {
+    const j = await r.json().catch(() => ({ error: "lockin sent back something unexpected." }));
+    if (!r.ok) { const e = new Error(j.error); e.code = r.status; throw e; }
+    return j;
+  });
+
+let S = null, offset = 0, mode = "timer", picked = null, editing = false, liveKey = "", statsKey = "";
+let lastRefetch = 0, weeksAgo = 0, adding = false;
+const now = () => (Date.now() + offset) / 1000;
+const DAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/* ---------- formatting */
+function clockText(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0");
+}
+function clockHTML(str) {
+  return [...str].map(ch => ch === ":" ? '<span class="c">:</span>' : ch === "+" ? '<span class="p">+</span>' : `<span class="d">${ch}</span>`).join("");
+}
+function hm(sec) {  // "4 h", "4 h 5 min", "45 min"
+  const m = Math.round(Math.max(0, sec) / 60), h = Math.floor(m / 60);
+  return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
+}
+const hShort = hm;
+function short(sec) {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60);
+  return h ? `${h}h${String(m % 60).padStart(2, "0")}` : `${m}m`;
+}
+const subjColor = name => {
+  const s = (S?.subjects || []).find(x => x.name.toLowerCase() === String(name).toLowerCase());
+  return s ? `var(--c${s.color % 8})` : "var(--cx)";
+};
+const dayName = iso => DAY[(new Date(iso + "T00:00").getDay() + 6) % 7];
+const dateShort = iso => new Date(iso + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/* Shrink the clock if it would be wider than the page (narrow phones, "+1:05:00",
+   or a wider fallback font when Google Fonts didn't load). */
+function fitClock(el) {
+  el.style.fontSize = "";
+  const avail = el.parentElement.clientWidth, w = el.getBoundingClientRect().width;
+  if (avail && w > avail) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * avail / w * 0.97) + "px";
+}
+function setClock(el, text, cls) {
+  const html = clockHTML(text);
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.className = "clock " + cls;
+  const k = text.replace(/\d/g, "0") + "|" + el.parentElement.clientWidth;  // re-measure only when the shape changes
+  if (el.dataset.fit !== k) { el.dataset.fit = k; fitClock(el); }
+}
+const refit = () => document.querySelectorAll(".clock").forEach(el => { el.dataset.fit = ""; });
+addEventListener("resize", () => { refit(); tick(); renderPreview(); });
+document.fonts?.addEventListener?.("loadingdone", () => { refit(); tick(); renderPreview(); });
+
+/* ---------- theme + date */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "paper" ? "Blackboard" : "Notebook";
+  try { localStorage.setItem("lockin-theme", t); } catch {}
+}
+let savedTheme = null; try { savedTheme = localStorage.getItem("lockin-theme"); } catch {}
+setTheme(savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "board" : "paper"));
+const toggleTheme = () => setTheme(document.documentElement.dataset.theme === "paper" ? "board" : "paper");
+$("theme").onclick = toggleTheme;
+
+let shownDate = "";
+function paintDate() {  // also runs after midnight if the tab stays open
+  const d = new Date();
+  if (d.toDateString() === shownDate) return;
+  shownDate = d.toDateString();
+  $("margin").innerHTML = `<b>${d.getDate()}</b>${d.toLocaleDateString("en-GB", { month: "short" })}<br>${d.toLocaleDateString("en-GB", { weekday: "short" })}`;
+}
+paintDate();
+
+function banner(id, html) {
+  $(id).innerHTML = html || "";
+  $(id).classList.toggle("hide", !html);
+}
+
+/* ---------- subjects (shared by setup and live) */
+function subjectPicker(el, active, onPick) {
+  el.innerHTML = S.subjects.map((s, i) =>
+    `<button class="subj" style="--sc:var(--c${s.color % 8})" aria-pressed="${s.name === active}" data-s="${esc(s.name)}" title="${esc(s.name)}${i < 9 ? ` (${i + 1})` : ""}"><i></i><span>${esc(s.name)}</span></button>`).join("")
+    + (adding ? `<span class="add-subject"><input class="line-input" id="new-subject" maxlength="40" placeholder="Subject name" aria-label="New subject"><button class="link strong" id="add-ok">Add</button><button class="link" id="add-cancel">Cancel</button></span>`
+              : `<button class="link" id="add-open">New subject</button>`);
+  el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { if (b.dataset.s !== active) onPick(b.dataset.s); });
+  const errBox = S.session ? $("err-live") : $("err-start");
+  if (adding) {
+    const inp = el.querySelector("#new-subject");
+    const add = () => {
+      const name = inp.value.trim();
+      if (!name) return;
+      post("/api/subjects", { action: "add", name }).then(s => {
+        adding = false; errBox.textContent = "";
+        const added = s.subjects[s.subjects.length - 1]?.name;
+        if (s.session) { liveKey = ""; render(s); onPick(added); } else { picked = added; liveKey = ""; render(s); }
+      }, e => errBox.textContent = e.message);
+    };
+    inp.onkeydown = e => { if (e.key === "Enter") add(); if (e.key === "Escape") { adding = false; liveKey = ""; render(S); } };
+    el.querySelector("#add-ok").onclick = add;
+    el.querySelector("#add-cancel").onclick = () => { adding = false; liveKey = ""; render(S); };
+    setTimeout(() => inp.focus());
+  } else {
+    el.querySelector("#add-open").onclick = () => { adding = true; liveKey = ""; render(S); };
+  }
+}
+
+/* ---------- setup */
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { mode = b.dataset.mode; renderSetup(); });
+["t-min", "c-min", "p-focus", "p-break"].forEach(id => {
+  $(id).oninput = renderPreview;
+  $(id).onkeydown = e => { if (e.key === "Enter") $("start").click(); };
+});
+function renderPreview() {
+  if ($("setup").classList.contains("hide")) return;
+  const v = { timer: +$("t-min").value * 60, countup: +$("c-min").value * 60, pomodoro: +$("p-focus").value * 60 }[mode] || 0;
+  setClock($("preview"), clockText(v), "idle");
+}
+function renderSetup() {
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  document.querySelectorAll("[data-for]").forEach(el => el.classList.toggle("hide", el.dataset.for !== mode));
+  $("start").textContent = { timer: "Start timer", countup: "Start counting", pomodoro: "Start pomodoro" }[mode];
+  renderPreview();
+}
+$("start").onclick = () => {
+  const body = { mode, subject: picked, profile: $("profile").value || undefined };
+  if (mode === "timer") body.minutes = +$("t-min").value;
+  if (mode === "countup") body.minutes = +$("c-min").value;
+  if (mode === "pomodoro") { body.focus = +$("p-focus").value; body.break = +$("p-break").value; }
+  $("start").disabled = true;
+  post("/api/start", body).then(s => { $("err-start").textContent = ""; render(s); }, e => $("err-start").textContent = e.message)
+    .finally(() => { $("start").disabled = false; });
+};
+
+/* ---------- live */
+function liveActions(s) {
+  const st = s.session, reached = st.reached, pomo = st.pomo;
+  const secretInput = (id, act) => `<input class="line-input" ${st.needs_password ? 'type="password" placeholder="Password"' : `type="text" placeholder="Type: ${esc(s.stop_phrase)}"`} id="${id}" autocomplete="off" data-enter="${act}" aria-label="${st.needs_password ? "Password" : "Quit phrase"}">`;
+  const quit = `<div class="quit hide" id="quit">${secretInput("secret", "force")}<button class="link strong" data-act="force">End session</button><button class="link" data-act="quit-cancel">Never mind</button></div>`;
+  if (st.phase === "break") {
+    return `<div class="row"><button class="btn" data-act="skip">Start studying now</button><button class="link" data-act="quit-open">End the session</button></div>${quit}`;
+  }
+  let html = "";
+  if (st.mode === "pomodoro" && reached) {
+    html += `<p class="sentence">Break for <input class="inline-num" id="b-min" type="number" min="1" max="120" value="${pomo.break}" data-enter="break" aria-label="Break minutes"> minutes, then study <input class="inline-num" id="n-min" type="number" min="1" max="240" value="${pomo.focus}" data-enter="break" aria-label="Next block minutes"> minutes.</p>
+      <div class="row"><button class="btn" data-act="break">Start break</button><button class="link" data-act="stop">Finish for now</button></div>`;
+  } else if (reached) {
+    html += `<div class="row"><button class="btn" data-act="stop">Stop and save</button></div>`;
+  }
+  html += `<div class="row">
+      <span class="group"><span class="label">Add time</span><span class="group dots">
+        <button class="link" data-act="ext" data-m="5">5 min</button><button class="link" data-act="ext" data-m="15">15 min</button><button class="link" data-act="ext" data-m="30">30 min</button></span></span>
+      <span class="group"><label class="label" for="set-min">${st.mode === "pomodoro" ? "This block" : "Minimum"}</label>
+        <span><input class="inline-num" id="set-min" type="number" min="0" max="720" value="${Math.round(st.target / 60)}" data-enter="min"> min</span>
+        <button class="link" data-act="min">Set</button></span>
+      ${reached ? "" : `<button class="link" data-act="quit-open">End early</button>`}
+    </div>
+    <div class="quit hide" id="lower-row"><span class="label">Lowering it needs the ${st.needs_password ? "password" : "phrase"}.</span>${secretInput("lower-secret", "lower")}<button class="link strong" data-act="lower">Lower it</button></div>`;
+  return html + (reached ? "" : quit);
+}
+function act(a, el) {
+  const err = e => { $("err-live").textContent = e.message; };
+  const done = s => { $("err-live").textContent = ""; render(s); };
+  if (a === "stop") return post("/api/stop").then(done, err);
+  if (a === "force") return post("/api/stop", { secret: $("secret").value }).then(done, err);
+  if (a === "skip") return post("/api/skip-break").then(done, err);
+  if (a === "ext") return post("/api/extend", { minutes: +(el?.dataset.m || 5) }).then(done, err);
+  if (a === "break") return post("/api/break", { break: +$("b-min").value, next: +$("n-min").value }).then(done, err);
+  if (a === "quit-open") { $("quit").classList.remove("hide"); return $("secret").focus(); }
+  if (a === "quit-cancel") { $("quit").classList.add("hide"); return $("err-live").textContent = ""; }
+  if (a === "min") return post("/api/minimum", { minutes: +$("set-min").value }).then(done, e => {
+    if (e.code !== 403) return err(e);
+    $("err-live").textContent = "";
+    $("lower-row").classList.remove("hide");  // ask on the page; prompt() would show the password in plain text
+    $("lower-secret").focus();
+  });
+  if (a === "lower") return post("/api/minimum", { minutes: +$("set-min").value, secret: $("lower-secret").value }).then(done, err);
+}
+function bindActions() {
+  $("actions").querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b));
+  $("actions").querySelectorAll("[data-enter]").forEach(i => i.onkeydown = e => { if (e.key === "Enter") act(i.dataset.enter); });
+}
+function refetchSoon() {  // the local clock crossed a line (minimum reached, break over): ask the daemon now
+  if (Date.now() - lastRefetch > 2000) { lastRefetch = Date.now(); load(); }
+}
+
+function tick() {
+  paintDate();
+  if (!S || !S.session) { document.title = "lockin"; return; }
+  const st = S.session, t = now(), el = t - st.phase_started, ruler = $("ruler");
+  let text, cls = "", status;
+  if (st.phase === "break") {
+    const left = st.pomo.break_ends - t;
+    if (left <= 0) refetchSoon();
+    text = clockText(left); cls = "break";
+    status = `Break. Apps are unlocked. Block ${st.pomo.cycle + 1}, ${st.pomo.next_focus} min of ${esc(st.subject)}, starts by itself in <em>${clockText(left)}</em>.`;
+    ruler.classList.add("hide");
+  } else {
+    const reached = el >= st.target, over = el - st.target;
+    if (reached !== st.reached) refetchSoon();
+    if (st.mode === "countup") { text = clockText(el); cls = reached && st.target ? "over" : ""; }
+    else { text = reached ? "+" + clockText(over) : clockText(st.target - el); cls = reached ? "over" : ""; }
+    const block = st.mode === "pomodoro" ? `Block ${st.pomo.cycle}. ` : "";
+    if (!st.target) status = `Counting up on ${esc(st.subject)}. Everything stays locked until you stop.`;
+    else if (!reached) status = `${block}${el < 60 ? "Just started" : hm(el) + " in"}. You can stop in <em>${clockText(st.target - el)}</em>.`;
+    else if (st.mode === "pomodoro") status = `${block}Study time is up. Start your break when you're ready; the clock keeps counting.`;
+    else status = `Minimum done, ${hm(over)} extra. Still locked until you stop.`;
+    ruler.classList.toggle("hide", !st.target);
+    if (st.target) {
+      const w = ruler.clientWidth, step = Math.max(4, w / (st.target / 300));
+      ruler.querySelector(".ticks").style.backgroundImage = `repeating-linear-gradient(90deg, var(--faint) 0 1.5px, transparent 1.5px ${step}px)`;
+      ruler.querySelector(".ticks").style.backgroundSize = `100% 7px`;
+      ruler.querySelector(".fill").style.width = Math.min(100, el / st.target * 100) + "%";
+      ruler.querySelector(".lbl").textContent = `${Math.round(st.target / 60)} min`;
+    }
+  }
+  setClock($("clock"), text, cls);
+  $("status").innerHTML = status;
+  document.title = `${text} · ${st.phase === "break" ? "break" : st.subject}`;
+}
+
+/* ---------- today */
+function renderToday(s) {
+  const st = s.stats, goal = st.goal;
+  $("today-big").textContent = hm(st.today);
+  $("goal-of").textContent = goal ? (st.today >= goal ? `Daily goal of ${hShort(goal)} done.` : `of your ${hShort(goal)} goal, ${hm(goal - st.today)} to go`) : "studied";
+  $("meter").classList.toggle("hide", !goal);
+  $("meter").classList.toggle("done", !!goal && st.today >= goal);
+  $("meter").firstElementChild.style.width = goal ? Math.min(100, st.today / goal * 100) + "%" : "0";
+  const need = goal ? "at your goal" : "with 20 minutes or more";
+  $("today-sub").innerHTML = st.streak ? `Streak: <b>${st.streak} ${st.streak === 1 ? "day" : "days"}</b> in a row ${need}.`
+    : `No streak yet. Days ${need} build one.`;
+
+  const names = new Set([...s.subjects.map(x => x.name), ...Object.keys(st.subjects)]);
+  const rows = [...names].map(n => ({ n, v: st.subjects[n] || { today: 0, week: 0, all: 0 }, listed: s.subjects.some(x => x.name === n) }))
+    .filter(r => r.listed || r.v.all >= 60).sort((a, b) => b.v.today - a.v.today || b.v.week - a.v.week || b.v.all - a.v.all);
+  const current = s.session?.subject;
+  $("ledger").innerHTML = rows.map(r => `<tr style="--sc:${subjColor(r.n)}">
+      <td class="name"><i></i>${esc(r.n)}${editing && r.listed && r.n !== current ? `<button class="link" data-rm="${esc(r.n)}">Remove</button>` : ""}</td>
+      <td class="strong">${short(r.v.today)}</td><td>${short(r.v.week)}</td><td class="dim">${short(r.v.all)}</td></tr>`).join("");
+  $("ledger").querySelectorAll("[data-rm]").forEach(b => b.onclick = () =>
+    post("/api/subjects", { action: "remove", name: b.dataset.rm }).then(x => { $("err-sub").textContent = ""; liveKey = ""; render(x); }, e => $("err-sub").textContent = e.message));
+  $("edit-subjects").textContent = editing ? "Done" : "Edit subjects";
+
+  const lvl = sec => sec < 60 ? 0 : sec < 3600 ? 1 : sec < 7200 ? 2 : sec < 14400 ? 3 : 4;
+  const cells = st.heat.days.map((sec, i) => {
+    const d = new Date(st.heat.start + "T00:00"); d.setDate(d.getDate() + i);
+    return `<i data-l="${lvl(sec)}" title="${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}: ${hm(sec)}"></i>`;
+  });
+  while (cells.length % 7) cells.push('<i class="future"></i>');
+  $("heat").innerHTML = cells.join("");
+}
+$("edit-subjects").onclick = () => { editing = !editing; if (S) renderToday(S); };
+
+/* ---------- week report */
+function renderWeek(r) {
+  if (!r) return;
+  const cur = r.weeks_ago === 0;
+  $("week-title").textContent = cur ? "This week" : r.weeks_ago === 1 ? "Last week" : `Week of ${dateShort(r.start)}`;
+  $("wk-col").textContent = cur ? "This week" : "That week";
+  $("next-week").disabled = cur;
+  const range = `${dateShort(r.start)} to ${dateShort(r.end)}.`;
+  if (!r.total) {
+    $("week-sum").textContent = `${range} Nothing logged${cur ? " yet" : ""}.`;
+  } else {
+    const diff = r.total - r.prev_total, parts = [`${range} <b>${hm(r.total)}</b>`];
+    if (r.prev_total && Math.abs(diff) >= 60) parts[0] += `, ${hm(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than the week before.`;
+    else parts[0] += ".";
+    if (r.best_day) parts.push(`Best day ${dayName(r.best_day.date)}, ${hm(r.best_day.total)}.`);
+    if (r.goal) parts.push(`Goal met on ${r.goal_days} of ${r.days_counted} ${r.days_counted === 1 ? "day" : "days"}.`);
+    parts.push(`${r.sessions} ${r.sessions === 1 ? "session" : "sessions"}, ${r.blocked} blocked ${r.blocked === 1 ? "attempt" : "attempts"}.`);
+    $("week-sum").innerHTML = parts.join(" ");
+  }
+  const max = Math.max(3600, r.goal * 1.15, ...r.days.map(d => d.total));
+  const bars = r.days.map(d => {
+    const segs = Object.entries(d.subjects).sort((a, b) => b[1] - a[1])
+      .map(([n, v]) => `<div class="seg" title="${esc(n)}: ${hm(v)}" style="--sc:${subjColor(n)};height:${v / max * 88}%"></div>`).join("");
+    return `<div class="col">${segs}<div class="tot">${d.total >= 60 ? short(d.total) : ""}</div></div>`;
+  }).join("");
+  const goalLine = r.goal ? `<div class="goal-line" style="bottom:${r.goal / max * 88}%"><span>goal</span></div>` : "";
+  $("week").innerHTML = bars + goalLine;
+  const todayIso = new Date().toLocaleDateString("en-CA");
+  $("days").innerHTML = r.days.map(d => `<span class="${d.date === todayIso ? "now" : ""}">${dayName(d.date).slice(0, 3)}</span>`).join("");
+  $("week-subjects").innerHTML = r.subjects.length ? r.subjects.map(x => {
+    const d = x.sec - x.prev;
+    const change = !x.prev || Math.abs(d) < 60 ? "" : ` <span class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${short(Math.abs(d))}</span>`;
+    return `<tr style="--sc:${subjColor(x.name)}"><td class="name"><i></i>${esc(x.name)}</td><td class="strong">${short(x.sec)}${change}</td><td class="dim">${short(x.prev)}</td></tr>`;
+  }).join("") : `<tr><td class="dim" colspan="3">No study time ${cur ? "this week yet" : "that week"}.</td></tr>`;
+}
+function loadWeek(n) {
+  weeksAgo = Math.max(0, n);
+  if (weeksAgo === 0 && S) return renderWeek(S.stats.report);
+  fetch(`/api/report?weeks_ago=${weeksAgo}`).then(r => r.json()).then(renderWeek).catch(() => {});
+}
+$("prev-week").onclick = () => loadWeek(weeksAgo + 1);
+$("next-week").onclick = () => loadWeek(weeksAgo - 1);
+
+/* ---------- recent sessions */
+function renderLog(s) {
+  const how = { timer: "Timer", countup: "Count up", pomodoro: "Pomodoro" };
+  const rows = s.stats.recent.filter(r => (r.focus_seconds || 0) >= 60);
+  $("log").innerHTML = rows.length ? rows.map(r => {
+    const d = new Date(r.start * 1000);
+    const when = d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const kind = (how[r.mode] || "Session") + (r.mode === "pomodoro" ? `, ${r.cycles} ${r.cycles === 1 ? "block" : "blocks"}` : "");
+    return `<tr><td>${when}, ${d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}</td>
+      <td class="dim opt">${kind}</td><td>${(r.subjects || []).map(esc).join(", ")}</td>
+      <td class="strong">${hm(r.focus_seconds)}</td><td class="dim opt">${r.blocks ? `${r.blocks} blocked` : ""}</td></tr>`;
+  }).join("") : `<tr><td class="dim">Finished sessions show up here.</td></tr>`;
+}
+
+/* ---------- render */
+let first = true;
+function render(s) {
+  S = s; offset = s.now * 1000 - Date.now();
+  banner("banner", s.config_error ? `New sessions can't start until the config is fixed. A running session isn't affected.<br><code>${esc(s.config_error)}</code>` : "");
+  banner("notice", s.notice ? esc(s.notice) : "");
+  if (first) {
+    first = false;
+    const last = s.last || {};
+    if (["timer", "countup", "pomodoro"].includes(last.mode)) mode = last.mode;
+    $("p-focus").value = last.mode === "pomodoro" && last.focus ? last.focus : s.pomodoro.focus;
+    $("p-break").value = last.mode === "pomodoro" && last.break ? last.break : s.pomodoro.break;
+    if (last.mode === "timer" && last.minutes) $("t-min").value = last.minutes;
+    if (last.mode === "countup") $("c-min").value = last.minutes || 0;
+    if (last.subject && s.subjects.some(x => x.name === last.subject)) picked = last.subject;
+    const prof = last.profile in s.profiles ? last.profile : s.default_profile;
+    $("profile").innerHTML = Object.entries(s.profiles).map(([n, d]) => `<option value="${esc(n)}" ${n === prof ? "selected" : ""}>${esc(n)}${d ? ": " + esc(d) : ""}</option>`).join("");
+    renderSetup();
+  }
+  const st = s.session;
+  $("setup").classList.toggle("hide", !!st);
+  $("live").classList.toggle("hide", !st);
+  if (!picked || !s.subjects.some(x => x.name === picked)) picked = s.subjects[0]?.name;
+  const n = s.next_scheduled;
+  $("next-sched").classList.toggle("hide", !n);
+  if (n) {
+    const at = new Date(n.at * 1000), today = at.toDateString() === new Date().toDateString();
+    $("next-sched").textContent = `Next scheduled: ${today ? "today" : at.toLocaleDateString("en-GB", { weekday: "long" })} at ${at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}, ${n.text}.`;
+  }
+
+  // Only rebuild controls when the situation changes, so typing isn't interrupted.
+  const names = s.subjects.map(x => x.name).join();
+  const key = st ? [st.id, st.phase, st.reached, st.target, st.subject, st.pomo?.cycle, names, adding].join("|") : ["idle", picked, names, adding].join("|");
+  if (key !== liveKey) {
+    liveKey = key;
+    if (st) {
+      subjectPicker($("switch"), st.subject, name => post("/api/subject", { subject: name }).then(render, e => $("err-live").textContent = e.message));
+      $("actions").innerHTML = liveActions(s);
+      bindActions();
+    } else {
+      subjectPicker($("pick"), picked, name => { picked = name; liveKey = ""; render(S); });
+      renderSetup();
+    }
+  }
+  const sk = JSON.stringify([s.stats, s.subjects, st?.subject]);
+  if (sk !== statsKey) {
+    statsKey = sk;
+    renderToday(s); renderLog(s);
+    if (weeksAgo === 0) renderWeek(s.stats.report);
+  }
+  tick();
+}
+const load = () => fetch("/api/status").then(r => r.json()).then(s => {
+  if (s.error) throw new Error(s.error);
+  render(s);
+}).catch(e => {
+  banner("banner", `Can't reach lockin, so this page may be out of date. Try <code>${/Windows/.test(navigator.userAgent) ? "schtasks /run /tn lockin" : "systemctl --user restart lockin"}</code>.${e && e.message && !/fetch|network|JSON/i.test(e.message) ? "<br>" + esc(e.message) : ""}`);
+});
+
+/* ---------- keyboard shortcuts */
+const keys = $("keys");
+$("show-keys").onclick = () => keys.showModal();
+$("close-keys").onclick = () => keys.close();
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || keys.open) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input", "select", "textarea"].includes(tag) || e.target.isContentEditable) return;
+  if (e.key === "?") { e.preventDefault(); return keys.showModal(); }
+  if (e.key === "d") return toggleTheme();
+  if (e.key === ",") return location.assign("/settings");
+  if (!S) return;
+  const st = S.session, k = e.key.toLowerCase();
+  if (/^[1-9]$/.test(e.key)) {
+    const sub = S.subjects[+e.key - 1];
+    if (!sub) return;
+    if (st) { if (sub.name !== st.subject) post("/api/subject", { subject: sub.name }).then(render, x => $("err-live").textContent = x.message); }
+    else { picked = sub.name; liveKey = ""; render(S); }
+    return;
+  }
+  if (!st) {
+    if (e.key === " " && tag !== "button") { e.preventDefault(); return $("start").click(); }
+    const m = { t: "timer", c: "countup", p: "pomodoro" }[k];
+    if (m) { mode = m; renderSetup(); }
+    return;
+  }
+  if (k === "s" && st.reached) return act("stop");
+  if (k === "b" && st.phase === "break") return act("skip");
+  if (k === "b" && st.mode === "pomodoro" && st.reached) return act("break");
+  if (k === "e" && st.phase === "focus") return act("ext", { dataset: { m: 5 } });
+});
+
+renderSetup();
+load(); setInterval(load, 4000); setInterval(tick, 250);
+</script>
+</body>
+</html>
